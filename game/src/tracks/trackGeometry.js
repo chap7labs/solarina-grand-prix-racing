@@ -64,6 +64,7 @@ export function buildTrackGeometry(circuitDef) {
     id: circuitDef.id,
     name: circuitDef.name,
     subtitle: circuitDef.subtitle,
+    atmosphere: circuitDef.atmosphere ?? 'daylight',
     laps: circuitDef.laps,
     roadHalfWidth: width,
     totalLength,

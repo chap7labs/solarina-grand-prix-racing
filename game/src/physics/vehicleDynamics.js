@@ -6,7 +6,7 @@ import {
 } from '../tracks/trackGeometry.js';
 import { KMH_SCALE } from '../cars/carCatalog.js';
 
-const ZERO_KEYS = 'vx vy angularVel steerAngle speed kmh throttle brake steerInput frontGripLoad apexSurgeTimer apexSurgeCooldown draftLevel slipAngle layer lateralOffset maxCheckpoint lapStartTime apexClips topSpeedKmh scrapeTimer offTrackTimer totalTime'.split(' ');
+const ZERO_KEYS = 'vx vy angularVel steerAngle speed kmh throttle brake steerInput frontGripLoad apexSurgeTimer apexSurgeCooldown draftLevel surgeBonusKmh draftBonusKmh slipAngle layer lateralOffset maxCheckpoint lapStartTime apexClips topSpeedKmh scrapeTimer offTrackTimer totalTime'.split(' ');
 
 export function createVehicleState({
   id, name, shortName, number, isPlayer, model, color, stripeColor,
@@ -15,7 +15,7 @@ export function createVehicleState({
   const st = {
     id, name, shortName, number, isPlayer: Boolean(isPlayer),
     model, color, stripeColor, gridSlot: gridSlot ?? 0, paceOffset: paceOffset ?? 1,
-    x, y, angle, rpm: 0.2, gear: 1, brakingActive: false, draftTargetId: null,
+    x, y, angle, rpm: 0.2, gear: 1, brakingActive: false, draftTargetId: null, draftSourcePos: null,
     surface: 'tarmac', trackT: startT, lap: 1, lapTimes: [], bestLap: null,
     finishTime: null, finished: false, raceProgress: startT - 1,
     lastBrakingZoneId: null, prevRearLeft: null, prevRearRight: null,
@@ -107,6 +107,12 @@ export function stepVehiclePhysics(c, ctrl, tr, rawDt, pts, skids) {
   updateGearRpm(c, spec.topSpeed);
   updateLaps(c, tr, prevT);
   evaluateApexBonus(c, tr, pts);
+  c.surgeBonusKmh = c.apexSurgeTimer > 0
+    ? Math.round((c.model?.maxSpeed || spec.topSpeed) * KMH_SCALE * 0.12)
+    : 0;
+  c.draftBonusKmh = (c.draftLevel || 0) > 0.15
+    ? Math.round(c.draftLevel * 21)
+    : 0;
   emitSurfaceParticles(c, tr, dt, pts, skids);
   return c;
 }
@@ -121,6 +127,7 @@ export function evaluateApexBonus(c, tr, pts) {
     if (wrappedDist(c.trackT, z.apexT) <= 0.032 && c.lateralOffset * z.side > thresh) {
       c.apexSurgeTimer = 1.6;
       c.apexSurgeCooldown = 3.0;
+      c.surgeBonusKmh = Math.round((c.model?.maxSpeed || 467) * KMH_SCALE * 0.12);
       c.apexClips += 1;
       const [fx, fy] = basis(c.angle);
       sparks(pts, c.x - fx * 17, c.y - fy * 17, -fx * 110, -fy * 110, 10, c.layer, '#ffe37a', '#f2a922');

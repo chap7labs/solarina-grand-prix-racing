@@ -11,6 +11,8 @@ export function updateSlipstreamDrafting(cars, track, dt, particles) {
     if (follower.speed < 105) {
       follower.draftLevel = Math.max(0, follower.draftLevel - 2.0 * stepDt);
       follower.draftTargetId = null;
+      follower.draftSourcePos = null;
+      follower.draftBonusKmh = follower.draftLevel > 0.15 ? Math.round(follower.draftLevel * 21) : 0;
       continue;
     }
 
@@ -57,6 +59,10 @@ export function updateSlipstreamDrafting(cars, track, dt, particles) {
       const targetLevel = clamp(bestCandidate * 1.15, 0, 1.0);
       follower.draftLevel = Math.min(1.0, follower.draftLevel + 1.2 * Math.max(0.35, targetLevel) * stepDt);
       follower.draftTargetId = bestTarget.id;
+      follower.draftSourcePos = follower.draftLevel > 0.15
+        ? { x: bestTarget.x, y: bestTarget.y, angle: bestTarget.angle }
+        : null;
+      follower.draftBonusKmh = follower.draftLevel > 0.15 ? Math.round(follower.draftLevel * 21) : 0;
 
       if (particles && Math.random() < Math.min(1, stepDt * 22 * follower.draftLevel)) {
         const sideJitter = (Math.random() - 0.5) * 18;
@@ -78,6 +84,8 @@ export function updateSlipstreamDrafting(cars, track, dt, particles) {
     } else {
       follower.draftLevel = Math.max(0, follower.draftLevel - 1.55 * stepDt);
       follower.draftTargetId = null;
+      follower.draftSourcePos = null;
+      follower.draftBonusKmh = follower.draftLevel > 0.15 ? Math.round(follower.draftLevel * 21) : 0;
     }
   }
 }

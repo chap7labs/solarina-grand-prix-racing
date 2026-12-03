@@ -36,7 +36,7 @@ export function drawTopRaceChips(ctx, session, width) {
   const totalLaps = session.totalLaps ?? session.track?.laps ?? 3;
   const lap = Math.min(totalLaps, Math.max(1, player?.lap ?? 1));
   const timeText = formatClock(session.raceTime ?? 0);
-  const circuitName = (session.track?.name || session.circuitId || 'BAIA SOLARE').toUpperCase();
+  const circuitName = (session.track?.name || session.circuitId || 'PORTO SOLARE').toUpperCase();
   const muted = Boolean(session.muted || session.audioMuted);
 
   const chipH = 34;
@@ -143,7 +143,8 @@ export function drawCircuitMinimap(ctx, track, cars, x, y, w, h) {
 
 export function drawSpeedometerDial(ctx, car, session, cx, cy, r) {
   const kmh = Math.max(0, Math.round(car?.kmh ?? 0));
-  const rawRpm = session?.phase === 'COUNTDOWN' ? (session.launchRev ?? car?.rpm) : car?.rpm;
+  const countdownLike = session?.phase === 'COUNTDOWN' || (session?.phase === 'GRID_SELECT' && (session?.previewLamps ?? 0) > 0);
+  const rawRpm = countdownLike ? (session.launchRev ?? car?.rpm) : car?.rpm;
   const rpm = Math.max(0, Math.min(1, rawRpm ?? kmh / 250));
   const gear = car?.gear ?? computeGear(kmh);
   const startAngle = Math.PI * 0.78;
@@ -185,7 +186,7 @@ export function drawSpeedometerDial(ctx, car, session, cx, cy, r) {
   ctx.strokeStyle = 'rgba(36, 28, 22, 0.14)';
   ctx.stroke();
 
-  if (session?.phase === 'COUNTDOWN') {
+  if (countdownLike) {
     const sweetMin = startAngle + sweep * 0.62;
     const sweetMax = startAngle + sweep * 0.86;
     ctx.beginPath();
@@ -255,11 +256,14 @@ function drawBottomStatusChip(ctx, session, player, x, y) {
   const inZone = player && session.track ? isPointInBrakingZone(session.track, player.trackT) : null;
 
   if ((player?.apexSurgeTimer ?? 0) > 0 || player?.apexSurgeActive) {
-    label = 'APEX SURGE +18%';
+    label = `EARLY BRAKE → +${player?.surgeBonusKmh || 28} KM/H EXIT`;
     accent = HUD.ochre;
-  } else if (player?.slipstreamActive || player?.drafting || (player?.draftLevel ?? 0) > 0.15) {
-    label = 'SLIPSTREAM DRAFT';
+  } else if ((player?.draftLevel ?? 0) > 0.18 || player?.slipstreamActive || player?.drafting) {
+    label = `DRAFTING +${player?.draftBonusKmh || 19} KM/H`;
     accent = HUD.azure;
+  } else if ((player?.frontGripLoad ?? 0) > 0.25) {
+    label = 'BRAKE LOADED → CLIP APEX';
+    accent = inZone ? HUD.vermilion : HUD.pine;
   } else if ((session.launchBannerTimer ?? 0) > 0 && session.launchQuality === 'PERFECT') {
     label = 'PERFECT LAUNCH!';
     accent = HUD.pine;

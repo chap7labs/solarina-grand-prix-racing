@@ -42,9 +42,8 @@ export function createRaceSession({ circuitId = 'porto-solare', playerCarId = 'a
     phase: 'GRID_SELECT', circuitId: circuit.id, playerCarId: pMod.id, seed,
     track: tr, cars, playerCar: p,
     particles: { items: [], max: 450 }, skidmarks: { items: [], max: 900 },
-    countdownTimer: 0, litLamps: 0, greenTimer: 0, launchRev: 0.25,
+    countdownTimer: 0, litLamps: 0, previewLamps: 0, greenTimer: 0, launchRev: 0.25,
     launchQuality: null, launchBannerTimer: 0, raceTime: 0, totalLaps: TOTAL_LAPS,
-    isShotMode: false, shotName: null,
     camera: { x: p.x, y: p.y, zoom: 1.0, lookX: 0, lookY: 0 }, audioEvents: [],
   };
 }
@@ -78,8 +77,10 @@ export function triggerLaunchBoost(s) {
   const rev = clamp(s.launchRev ?? 0.25, 0, 1), p = s.playerCar, scale = KMH_SCALE || 0.48;
   const [q, kmh, smoke] = rev >= 0.62 && rev <= 0.86 ? ['PERFECT', 114, 10] : rev > 0.86 ? ['WHEELSPIN', 52, 16] : ['GOOD', 72, 4];
 
-  if (q === 'PERFECT') p.apexSurgeTimer = Math.max(p.apexSurgeTimer || 0, 0.65);
-  else if (q === 'WHEELSPIN') p.angle += ((s.seed || 1) % 2 === 0 ? 1 : -1) * 0.08;
+  if (q === 'PERFECT') {
+    p.apexSurgeTimer = Math.max(p.apexSurgeTimer || 0, 0.65);
+    p.surgeBonusKmh = Math.round((p.model?.maxSpeed || 467) * scale * 0.12);
+  } else if (q === 'WHEELSPIN') p.angle += ((s.seed || 1) % 2 === 0 ? 1 : -1) * 0.08;
 
   setVel(p, kmh, scale);
   p.throttle = 1.0;

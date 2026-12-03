@@ -29,8 +29,6 @@ export function updateAudioTelemetry(audio, session) {
     ? session.audioEvents.splice(0, session.audioEvents.length)
     : [];
 
-  if (session.isShotMode) return;
-
   for (let i = 0; i < events.length; i += 1) {
     dispatchAudioEvent(audio, events[i]);
   }

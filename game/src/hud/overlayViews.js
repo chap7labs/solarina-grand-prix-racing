@@ -6,11 +6,11 @@ export function syncOverlayState(overlayEl, session, callbacks = {}) {
   if (!overlayEl || !session) return;
   bindOverlayControls(overlayEl, callbacks);
 
-  const signature = `${session.phase}|${session.circuitId}|${session.playerCarId}|${Boolean(session.showSelectorInShot)}`;
+  const signature = `${session.phase}|${session.circuitId}|${session.playerCarId}`;
   if (overlayEl.dataset.sig === signature) return;
   overlayEl.dataset.sig = signature;
 
-  if (session.phase === 'GRID_SELECT' || session.showSelectorInShot) {
+  if (session.phase === 'GRID_SELECT') {
     overlayEl.innerHTML = renderGridBar(session);
   } else if (session.phase === 'COUNTDOWN') {
     overlayEl.innerHTML = '<div class="riviera-panel countdown-hint">HOLD THROTTLE [W / LMB] IN GREEN RPM ZONE</div>';

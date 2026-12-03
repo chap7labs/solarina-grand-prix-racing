@@ -15,14 +15,17 @@ export function renderSkidmarks(ctx, skidmarks, minLayer = -Infinity, maxLayer =
   ctx.restore();
 }
 
-export function renderAllVehicles(ctx, cars, minLayer = -Infinity, maxLayer = Infinity) {
+export function renderAllVehicles(ctx, cars, minLayer = -Infinity, maxLayer = Infinity, atmosphere = 'daylight') {
   if (!cars || !cars.length) return;
   const vis = cars.filter((c) => (c.layer ?? 0) >= minLayer && (c.layer ?? 0) <= maxLayer);
   vis.sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
-  for (const c of vis) drawCarSilhouette(ctx, c);
+  if (atmosphere === 'twilight') {
+    for (const c of vis) drawHeadlightCones(ctx, c);
+  }
+  for (const c of vis) drawCarSilhouette(ctx, c, atmosphere);
 }
 
-export function drawCarSilhouette(ctx, c) {
+export function drawCarSilhouette(ctx, c, atmosphere = 'daylight') {
   const x = c.x ?? 0, y = c.y ?? 0, h = c.angle ?? c.heading ?? 0;
   const steer = Math.max(-0.55, Math.min(0.55, c.steerAngle ?? c.steer ?? 0));
   const pri = c.color || c.primaryColor || c.model?.color || '#C93424';
@@ -30,9 +33,11 @@ export function drawCarSilhouette(ctx, c) {
   const num = c.number ?? c.racingNumber ?? c.model?.number ?? (c.isPlayer ? 7 : 12);
   const st = STYLES[c.silhouette || c.model?.silhouette || 'fastback'] || STYLES.fastback;
   const [fx, fy, fw, fh, rx, ry, rw, rh] = st.wheels;
+  const isTwilight = atmosphere === 'twilight';
 
   pose(ctx, x + 4.5, y + 5.5, h, () => oval(ctx, 0, 0, 21, 10.5, 'rgba(24, 18, 12, 0.32)'));
   pose(ctx, x, y, h, () => {
+    if ((c.apexSurgeTimer ?? 0) > 0) drawApexSurgeTrail(ctx);
     if (c.isPlayer) oval(ctx, 0, 0, 24, 13.5, null, 'rgba(250, 244, 230, 0.55)', 1.4);
     st.pre?.(ctx);
     for (const w of [[fx, -fy, fw, fh, steer], [fx, fy, fw, fh, steer], [rx, -ry, rw, rh, 0], [rx, ry, rw, rh, 0]]) wheel(ctx, ...w);
@@ -40,7 +45,8 @@ export function drawCarSilhouette(ctx, c) {
     contour(ctx, st.body, pri, INK, 1.1);
     st.detail(ctx, acc);
     roundel(ctx, st.roundelX, 0, num, 4.1);
-    if (c.brakingActive || c.braking) brakes(ctx, ...st.brake);
+    if (isTwilight) drawHeadlampDots(ctx);
+    if (c.brakingActive || c.braking || isTwilight) brakes(ctx, ...st.brake, Boolean(c.brakingActive || c.braking));
   });
 }
 
@@ -163,14 +169,65 @@ function roundel(c, rx, ry, num, r = 4.5) {
   c.fillText(String(num), rx, ry + 0.5);
 }
 
-function brakes(c, bx, spreadY) {
+function drawHeadlightCones(c, car) {
+  pose(c, car.x ?? 0, car.y ?? 0, car.angle ?? car.heading ?? 0, () => {
+    const pool = c.createLinearGradient(18, 0, 202, 0);
+    pool.addColorStop(0, 'rgba(255, 246, 206, 0.24)');
+    pool.addColorStop(0.55, 'rgba(255, 238, 178, 0.09)');
+    pool.addColorStop(1, 'rgba(255, 228, 155, 0)');
+    contour(c, [[18, -8], [202, -34], [202, 34], [18, 8]], pool);
+
+    for (const s of [-1, 1]) {
+      const bm = c.createLinearGradient(17, s * 5.8, 202, s * 15);
+      bm.addColorStop(0, 'rgba(255, 250, 220, 0.54)');
+      bm.addColorStop(0.45, 'rgba(255, 240, 185, 0.22)');
+      bm.addColorStop(1, 'rgba(255, 228, 155, 0)');
+      contour(c, [[17, s * 5.8 - 2.2], [202, s * 15 - 22], [202, s * 15 + 22], [17, s * 5.8 + 2.2]], bm);
+    }
+  });
+}
+
+function drawHeadlampDots(c) {
+  for (const s of [-1, 1]) {
+    const ly = s * 5.8;
+    const g = c.createRadialGradient(18.5, ly, 0.5, 18.5, ly, 6.5);
+    g.addColorStop(0, 'rgba(255, 252, 232, 0.95)');
+    g.addColorStop(1, 'rgba(255, 240, 180, 0)');
+    oval(c, 18.5, ly, 6.5, 6.5, g);
+    oval(c, 18.5, ly, 2.2, 2.2, '#FFFDF2');
+  }
+}
+
+function drawApexSurgeTrail(c) {
+  const aura = c.createLinearGradient(-12, 0, -68, 0);
+  aura.addColorStop(0, 'rgba(255, 184, 48, 0.42)');
+  aura.addColorStop(0.55, 'rgba(255, 232, 158, 0.16)');
+  aura.addColorStop(1, 'rgba(255, 184, 48, 0)');
+  contour(c, [[-12, -13], [-68, -22], [-68, 22], [-12, 13]], aura);
+
+  for (const s of [-1, 1]) {
+    const wy = s * 7.5;
+    const pl = c.createLinearGradient(-15, wy, -62, wy);
+    pl.addColorStop(0, 'rgba(255, 232, 158, 0.95)');
+    pl.addColorStop(0.38, 'rgba(255, 184, 48, 0.85)');
+    pl.addColorStop(1, 'rgba(255, 140, 24, 0)');
+    contour(c, [[-15, wy - 3.6], [-32, wy - 5.2, -62, wy], [-32, wy + 5.2, -15, wy + 3.6]], pl);
+    contour(c, [[-15, wy - 1.8], [-29, wy, -15, wy + 1.8]], '#FFF6D1');
+    contour(c, [[-11, s * 11], [-34, s * 16.5, -62, s * 19]], null, '#FFB830', 2.4, false);
+    contour(c, [[-18, s * 13], [-42, s * 16, -68, s * 15]], null, '#FFE89E', 1.5, false);
+  }
+}
+
+function brakes(c, bx, spreadY, active = true) {
+  const rad = active ? 9.5 : 6.2;
+  const alpha = active ? 0.96 : 0.68;
   for (const s of [-1, 1]) {
     const ly = s * spreadY;
-    const bm = c.createRadialGradient(bx, ly, 0.5, bx, ly, 7.5);
-    bm.addColorStop(0, 'rgba(255, 50, 32, 0.95)');
+    const bm = c.createRadialGradient(bx, ly, 0.5, bx, ly, rad);
+    bm.addColorStop(0, `rgba(255, 50, 32, ${alpha})`);
     bm.addColorStop(1, 'rgba(255, 50, 32, 0)');
-    oval(c, bx, ly, 7.5, 7.5, bm);
-    oval(c, bx, ly, 2.2, 2.2, '#FF4D3A');
+    oval(c, bx, ly, rad, rad, bm);
+    oval(c, bx, ly, active ? 2.6 : 1.8, active ? 2.6 : 1.8, active ? '#FF6B57' : '#FF3829');
   }
 }
 
@@ -179,13 +236,49 @@ function ribbons(c, cars, ses) {
   const t = ses?.raceTime ?? 0;
   for (const car of cars) {
     const on = Boolean(car.slipstreamActive || car.drafting || (car.draftLevel ?? 0) > 0.15);
+    if (on && car.draftSourcePos) {
+      drawDraftStream(c, car, car.draftSourcePos, t);
+    }
     if (!on && (car.kmh ?? 0) < 165) continue;
     pose(c, car.x, car.y, car.angle ?? car.heading ?? 0, () => {
-      const col = on ? 'rgba(238, 247, 243, 0.62)' : 'rgba(238, 247, 243, 0.22)';
+      const col = on ? 'rgba(175, 242, 255, 0.72)' : 'rgba(238, 247, 243, 0.22)';
       const lw = on ? 2.4 : 1.2;
       for (const s of [-1, 1]) contour(c, [[-14, s * 9], [-28, s * 11 + Math.sin(t * 12 + s) * 1.5, -46, s * 7]], null, col, lw, false);
     });
   }
+}
+
+function drawDraftStream(c, follower, lead, t) {
+  const lAng = lead.angle ?? 0;
+  const fAng = follower.angle ?? 0;
+  const lFx = Math.cos(lAng), lFy = Math.sin(lAng), lRx = -lFy, lRy = lFx;
+  const fFx = Math.cos(fAng), fFy = Math.sin(fAng), fRx = -fFy, fRy = fFx;
+
+  c.save();
+  c.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    const sx = lead.x - lFx * 19 + lRx * s * 9.5;
+    const sy = lead.y - lFy * 19 + lRy * s * 9.5;
+    const ex = follower.x + fFx * 20 + fRx * s * 7.5;
+    const ey = follower.y + fFy * 20 + fRy * s * 7.5;
+    const bow = s * (12 + Math.sin(t * 14 + s) * 1.6);
+    const mx = (sx + ex) * 0.5 + fRx * bow;
+    const my = (sy + ey) * 0.5 + fRy * bow;
+    contour(c, [[sx, sy], [mx, my, ex, ey]], null, 'rgba(120, 228, 255, 0.55)', 4.6, false);
+    contour(c, [[sx, sy], [mx, my, ex, ey]], null, 'rgba(236, 252, 255, 0.92)', 1.9, false);
+  }
+
+  const csx = lead.x - lFx * 22, csy = lead.y - lFy * 22;
+  const cex = follower.x + fFx * 22, cey = follower.y + fFy * 22;
+  const pullAng = Math.atan2(lead.y - follower.y, lead.x - follower.x);
+  for (const u of [0.28, 0.54, 0.8]) {
+    const px = csx + (cex - csx) * u;
+    const py = csy + (cey - csy) * u;
+    pose(c, px, py, pullAng, () => {
+      contour(c, [[-6, -7], [5, 0], [-6, 7]], null, 'rgba(220, 250, 255, 0.92)', 2.2, false);
+    });
+  }
+  c.restore();
 }
 
 function drawParticles(c, particles) {
